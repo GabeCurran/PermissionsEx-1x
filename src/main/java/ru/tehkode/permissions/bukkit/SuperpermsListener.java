@@ -4,9 +4,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
@@ -142,49 +142,34 @@ public class SuperpermsListener implements Listener {
 	@EventHandler(priority = EventPriority.LOWEST)
 	public void onPlayerJoin(PlayerJoinEvent event) {
 		try {
-			updateAttachment(event.getPlayer());
+			// Replaces the old "PlayerLoginEvent: removeAttachment + updateAttachment(null)
+			// then PlayerJoinEvent: updateAttachment" two-phase dance.
+			// The MV-era bug where world was inaccurate in PlayerLoginEvent does not
+			// apply to PlayerJoinEvent, so the null-world pre-pass is unnecessary.
+			final Player player = event.getPlayer();
+			removeAttachment(player);
+			updateAttachment(player);
 		} catch (Throwable t) {
 			ErrorReport.handleError("Superperms event join", t);
 		}
 	}
 
-	@EventHandler(priority = EventPriority.LOWEST)
-	public void onPlayerLogin(PlayerLoginEvent event) {
-		if (!plugin.requiresLateUserSetup()) {
-			handleLogin(event);
-		}
-	}
-
-	@EventHandler
-	public void onPlayerLoginLate(PlayerLoginEvent event) {
-		if (plugin.requiresLateUserSetup()) {
-			handleLogin(event);
-		}
-	}
-
-	private void handleLogin(PlayerLoginEvent event) {
-		try {
-			final Player player = event.getPlayer();
-			// Because player world is inaccurate in the login event (at least with MV), start with null world and then reset to the real world in join event
-			removeAttachment(player);
-			updateAttachment(player, null);
-		} catch (Throwable t) {
-			ErrorReport.handleError("Superperms event login", t);
-		}
-	}
-
 	@EventHandler(priority = EventPriority.MONITOR)
-	public void playerLoginDeny(PlayerLoginEvent event) {
-		if (event.getResult() != PlayerLoginEvent.Result.ALLOWED) {
-			try {
-				removeAttachment(event.getPlayer());
-				Player player = plugin.getServer().getPlayer(event.getPlayer().getUniqueId());
-				if (player != null && player.isOnline()) {
-					updateAttachment(player);
-				}
-			} catch (Throwable t) {
-				ErrorReport.handleError("Superperms event login denied", t);
+	public void onAsyncPlayerPreLoginDeny(AsyncPlayerPreLoginEvent event) {
+		// Replaces the old PlayerLoginEvent MONITOR handler. We can't touch a Player
+		// object here (it doesn't exist yet during async pre-login), but we can drop
+		// any attachment that lingered from a previous session if one is still online.
+		if (event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+			return;
+		}
+		try {
+			Player player = plugin.getServer().getPlayer(event.getUniqueId());
+			if (player != null && player.isOnline()) {
+				removeAttachment(player);
+				updateAttachment(player);
 			}
+		} catch (Throwable t) {
+			ErrorReport.handleError("Superperms event login denied", t);
 		}
 	}
 
