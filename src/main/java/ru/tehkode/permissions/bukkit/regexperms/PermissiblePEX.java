@@ -18,7 +18,7 @@
  */
 package ru.tehkode.permissions.bukkit.regexperms;
 
-import org.apache.commons.lang.Validate;
+import java.util.Objects;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 import org.bukkit.permissions.PermissibleBase;
@@ -124,7 +124,7 @@ public class PermissiblePEX extends PermissibleBase {
 
 	@Override
 	public boolean hasPermission(String permission) {
-		PermissionCheckResult res = permissionValue(permission);
+		PermissionCheckResult res = pexPermissionValue(permission);
 
 		switch (res) {
 			case TRUE:
@@ -147,7 +147,7 @@ public class PermissiblePEX extends PermissibleBase {
 
 	@Override
 	public boolean hasPermission(Permission permission) {
-		PermissionCheckResult res = permissionValue(permission.getName());
+		PermissionCheckResult res = pexPermissionValue(permission.getName());
 
 		switch (res) {
 			case TRUE:
@@ -198,7 +198,7 @@ public class PermissiblePEX extends PermissibleBase {
 
 	@Override
 	public boolean isPermissionSet(String permission) {
-		return super.isPermissionSet(permission) || permissionValue(permission) != PermissionCheckResult.UNDEFINED;
+		return super.isPermissionSet(permission) || pexPermissionValue(permission) != PermissionCheckResult.UNDEFINED;
 	}
 
 
@@ -222,9 +222,9 @@ public class PermissiblePEX extends PermissibleBase {
 		return PermissionCheckResult.UNDEFINED;
 	}
 
-	protected PermissionCheckResult permissionValue(String permission) {
+	private PermissionCheckResult pexPermissionValue(String permission) {
 		try {
-			Validate.notNull(permission, "Permissions being checked must not be null!");
+			Objects.requireNonNull(permission, "Permissions being checked must not be null!");
 			permission = permission.toLowerCase();
 			PermissionCheckResult res = cache.get(permission);
 			if (res != null) {
@@ -245,7 +245,7 @@ public class PermissiblePEX extends PermissibleBase {
 			}
 			if (res == PermissionCheckResult.UNDEFINED) {
 				for (Map.Entry<String, Boolean> ent : plugin.getRegexPerms().getPermissionList().getParents(permission)) {
-					if ((res = permissionValue(ent.getKey())) != PermissionCheckResult.UNDEFINED) {
+					if ((res = pexPermissionValue(ent.getKey())) != PermissionCheckResult.UNDEFINED) {
 						res = PermissionCheckResult.fromBoolean(!(res.toBoolean() ^ ent.getValue()));
 						if (isDebug()) {
 							plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', match from parent '" + ent.getKey() + "' (CACHE MISS)");

@@ -19,7 +19,7 @@
 package ru.tehkode.permissions;
 
 import com.google.common.collect.Maps;
-import org.apache.commons.lang.Validate;
+import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import ru.tehkode.permissions.events.PermissionEntityEvent;
@@ -488,13 +488,15 @@ public class PermissionUser extends PermissionEntity {
 	}
 
 	protected void swapGroups(PermissionGroup src, PermissionGroup dst) {
-		Validate.notNull(src);
-		Validate.notNull(dst);
+		Objects.requireNonNull(src);
+		Objects.requireNonNull(dst);
 
 		List<PermissionGroup> groups = new ArrayList<>(this.getParents());
 		int indexOfSrcGroup = groups.indexOf(src);
 
-		Validate.isTrue(indexOfSrcGroup != -1);
+		if (indexOfSrcGroup == -1) {
+			throw new IllegalArgumentException("src group not found in parents");
+		}
 
 		groups.set(indexOfSrcGroup, dst);
 
